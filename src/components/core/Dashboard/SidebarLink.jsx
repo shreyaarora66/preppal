@@ -1,9 +1,29 @@
 import React from "react";
-import * as Icons from "react-icons/vsc";
+import {
+  VscAccount,
+  VscAdd,
+  VscDashboard,
+  VscHistory,
+  VscMortarBoard,
+  VscSettingsGear,
+  VscVm,
+} from "react-icons/vsc";
 import { useDispatch } from "react-redux";
 import { useLocation } from "react-router-dom";
 import { NavLink } from "react-router-dom";
 import { matchPath } from "react-router-dom";
+
+// Importing icons by name keeps the rest of the icon set out of the bundle.
+// Add new sidebar icons here.
+const Icons = {
+  VscAccount,
+  VscAdd,
+  VscDashboard,
+  VscHistory,
+  VscMortarBoard,
+  VscSettingsGear,
+  VscVm,
+};
 
 const SidebarLink = ({ link, iconName }) => {
   const Icon = Icons[iconName];
