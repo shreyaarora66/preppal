@@ -6,12 +6,10 @@ const User = require("../models/User");
 exports.auth = async (req, res, next) => {
     try{
 
-        console.log("BEFORE ToKEN EXTRACTION");
         //extract token
         const token = req.cookies.token 
                         || req.body.token 
                         || req.header("Authorization").replace("Bearer ", "");
-        console.log("AFTER ToKEN EXTRACTION");
 
         //if token missing, then return response
         if(!token) {
@@ -24,7 +22,6 @@ exports.auth = async (req, res, next) => {
         //verify the token
         try{
             const decode =  jwt.verify(token, process.env.JWT_SECRET);
-            console.log(decode);
             req.user = decode;
         }
         catch(err) {
@@ -87,7 +84,6 @@ exports.isInstructor = async (req, res, next) => {
 //isAdmin
 exports.isAdmin = async (req, res, next) => {
     try{    
-           console.log("Printing AccountType ", req.user.accountType);
            if(req.user.accountType !== "Admin") {
                return res.status(401).json({
                    success:false,

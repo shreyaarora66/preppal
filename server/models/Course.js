@@ -55,4 +55,7 @@ const coursesSchema = new mongoose.Schema({
   },
 });
 
+coursesSchema.index({ instructor: 1, createdAt: -1 });
+coursesSchema.index({ status: 1 });
+
 module.exports = mongoose.model("Course", coursesSchema);

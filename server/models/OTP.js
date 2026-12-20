@@ -17,6 +17,9 @@ const OTPSchema = new mongoose.Schema({
 	},
 });
 
+OTPSchema.index({ email: 1, createdAt: -1 });
+OTPSchema.index({ otp: 1 });
+
 // Define a function to send emails
 async function sendVerificationEmail(email, otp) {
 	// Create a transporter to send emails
@@ -39,11 +42,10 @@ async function sendVerificationEmail(email, otp) {
 
 // Define a post-save hook to send email after the document has been saved
 OTPSchema.pre("save", async function (next) {
-	console.log("New document saved to database");
-
 	// Only send an email when a new document is created
 	if (this.isNew) {
-		await sendVerificationEmail(this.email, this.otp);
+		// Not awaited: the request should not wait on the email provider
+		sendVerificationEmail(this.email, this.otp).catch(() => {});
 	}
 	next();
 });

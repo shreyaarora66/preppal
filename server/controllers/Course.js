@@ -6,11 +6,18 @@ const User = require("../models/User");
 const { uploadImageToCloudinary } = require("../utils/imageUploader");
 const CourseProgress = require("../models/CourseProgress");
 const { convertSecondsToDuration } = require("../utils/secToDuration");
+const { clearCache } = require("../utils/cache");
+
+// Instructor fields that are safe to send to any visitor (no password hash or token)
+const INSTRUCTOR_PUBLIC = {
+  path: "instructor",
+  select: "firstName lastName image additionalDetails",
+  populate: { path: "additionalDetails", select: "about" },
+};
 
 // Function to create a new course
 exports.createCourse = async (req, res) => {
   try {
-    console.log(req.body);
     // Get user ID from request object
     const userId = req.user.id;
 
@@ -33,9 +40,6 @@ exports.createCourse = async (req, res) => {
     // Convert the tag and instructions from stringified Array to Array
     const tag = JSON.parse(_tag);
     const instructions = JSON.parse(_instructions);
-
-    console.log("tag", tag);
-    console.log("instructions", instructions);
 
     // Check if any of the required fields are missing
     if (
@@ -82,7 +86,6 @@ exports.createCourse = async (req, res) => {
       thumbnail,
       process.env.FOLDER_NAME
     );
-    console.log(thumbnailImage);
     // Create a new course with the given details
     const newCourse = await Course.create({
       courseName,
@@ -111,7 +114,7 @@ exports.createCourse = async (req, res) => {
       { new: true }
     );
     // Add the new course to the Categories
-    const categoryDetails2 = await Category.findByIdAndUpdate(
+    await Category.findByIdAndUpdate(
       { _id: category },
       {
         $push: {
@@ -120,7 +123,7 @@ exports.createCourse = async (req, res) => {
       },
       { new: true }
     );
-    console.log("HEREEEEEEEE", categoryDetails2);
+    clearCache();
     // Return the new course and a success message
     res.status(200).json({
       success: true,
@@ -171,18 +174,14 @@ exports.editCourse = async (req, res) => {
     }
 
     await course.save();
+    clearCache();
 
     const updatedCourse = await Course.findOne({
       _id: courseId,
     })
-      .populate({
-        path: "instructor",
-        populate: {
-          path: "additionalDetails",
-        },
-      })
-      .populate("category")
-      .populate("ratingAndReviews")
+      .populate(INSTRUCTOR_PUBLIC)
+      .populate({ path: "category", select: "name description" })
+      .populate({ path: "ratingAndReviews", select: "rating" })
       .populate({
         path: "courseContent",
         populate: {
@@ -219,8 +218,8 @@ exports.getAllCourses = async (req, res) => {
         studentsEnrolled: true,
       }
     )
-      .populate("instructor")
-      .exec();
+      .populate({ path: "instructor", select: "firstName lastName image" })
+      .lean();
 
     return res.status(200).json({
       success: true,
@@ -242,14 +241,9 @@ exports.getCourseDetails = async (req, res) => {
     const courseDetails = await Course.findOne({
       _id: courseId,
     })
-      .populate({
-        path: "instructor",
-        populate: {
-          path: "additionalDetails",
-        },
-      })
-      .populate("category")
-      .populate("ratingAndReviews")
+      .populate(INSTRUCTOR_PUBLIC)
+      .populate({ path: "category", select: "name description" })
+      .populate({ path: "ratingAndReviews", select: "rating" })
       .populate({
         path: "courseContent",
         populate: {
@@ -257,7 +251,7 @@ exports.getCourseDetails = async (req, res) => {
           select: "-videoUrl",
         },
       })
-      .exec();
+      .lean();
 
     if (!courseDetails) {
       return res.status(400).json({
@@ -294,31 +288,24 @@ exports.getFullCourseDetails = async (req, res) => {
   try {
     const { courseId } = req.body;
     const userId = req.user.id;
-    const courseDetails = await Course.findOne({
+    const courseQuery = Course.findOne({
       _id: courseId,
     })
-      .populate({
-        path: "instructor",
-        populate: {
-          path: "additionalDetails",
-        },
-      })
-      .populate("category")
-      .populate("ratingAndReviews")
+      .populate(INSTRUCTOR_PUBLIC)
+      .populate({ path: "category", select: "name description" })
+      .populate({ path: "ratingAndReviews", select: "rating" })
       .populate({
         path: "courseContent",
         populate: {
           path: "subSection",
         },
       })
-      .exec();
+      .lean();
 
-    let courseProgressCount = await CourseProgress.findOne({
-      courseID: courseId,
-      userId: userId,
-    });
-
-    console.log("courseProgressCount : ", courseProgressCount);
+    const [courseDetails, courseProgressCount] = await Promise.all([
+      courseQuery,
+      CourseProgress.findOne({ courseID: courseId, userId: userId }).lean(),
+    ]);
 
     if (!courseDetails) {
       return res.status(400).json({
@@ -364,7 +351,9 @@ exports.getInstructorCourses = async (req, res) => {
     // Find all courses belonging to the instructor
     const instructorCourses = await Course.find({
       instructor: instructorId,
-    }).sort({ createdAt: -1 });
+    })
+      .sort({ createdAt: -1 })
+      .lean();
 
     // Return the instructor's courses
     res.status(200).json({
@@ -391,32 +380,36 @@ exports.deleteCourse = async (req, res) => {
       return res.status(404).json({ message: "Course not found" });
     }
 
-    // Unenroll students from the course
-    const studentsEnrolled = course.studentsEnroled;
-    for (const studentId of studentsEnrolled) {
-      await User.findByIdAndUpdate(studentId, {
-        $pull: { courses: courseId },
+    // Instructors may only delete their own courses
+    if (String(course.instructor) !== req.user.id) {
+      return res.status(403).json({
+        success: false,
+        message: "You can only delete your own courses",
       });
     }
 
-    // Delete sections and sub-sections
-    const courseSections = course.courseContent;
-    for (const sectionId of courseSections) {
-      // Delete sub-sections of the section
-      const section = await Section.findById(sectionId);
-      if (section) {
-        const subSections = section.subSection;
-        for (const subSectionId of subSections) {
-          await SubSection.findByIdAndDelete(subSectionId);
-        }
-      }
+    // Remove the course from its students, its instructor and its category
+    await Promise.all([
+      User.updateMany(
+        { _id: { $in: [...course.studentsEnrolled, course.instructor] } },
+        { $pull: { courses: course._id } }
+      ),
+      Category.updateMany(
+        { courses: course._id },
+        { $pull: { courses: course._id } }
+      ),
+    ]);
 
-      // Delete the section
-      await Section.findByIdAndDelete(sectionId);
-    }
+    // Delete sections and sub-sections
+    const sections = await Section.find({ _id: { $in: course.courseContent } });
+    await SubSection.deleteMany({
+      _id: { $in: sections.flatMap((section) => section.subSection) },
+    });
+    await Section.deleteMany({ _id: { $in: course.courseContent } });
 
     // Delete the course
     await Course.findByIdAndDelete(courseId);
+    clearCache();
 
     return res.status(200).json({
       success: true,

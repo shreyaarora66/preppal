@@ -1,4 +1,5 @@
 const cloudinary = require('cloudinary').v2
+const fs = require('fs/promises')
 
 
 exports.uploadImageToCloudinary  = async (file, folder, height, quality) => {
@@ -11,5 +12,10 @@ exports.uploadImageToCloudinary  = async (file, folder, height, quality) => {
     }
     options.resource_type = "auto";
 
-    return await cloudinary.uploader.upload(file.tempFilePath, options);
+    try {
+        return await cloudinary.uploader.upload(file.tempFilePath, options);
+    } finally {
+        // express-fileupload never removes its temp files, so the disk would fill up
+        await fs.unlink(file.tempFilePath).catch(() => {});
+    }
 }
