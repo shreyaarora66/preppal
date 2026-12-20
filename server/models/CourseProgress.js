@@ -17,4 +17,6 @@ const courseProgress = new mongoose.Schema({
   ],
 })
 
+courseProgress.index({ userId: 1, courseID: 1 })
+
 module.exports = mongoose.model("CourseProgress", courseProgress)

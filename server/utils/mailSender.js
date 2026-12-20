@@ -11,6 +11,7 @@ const mailSender = async (email, title, body) => {
         content: [{ type: "text/html", value: body }],
       },
       {
+        timeout: 10000,
         headers: {
           Authorization: `Bearer ${process.env.SENDGRID_API_KEY}`,
           "Content-Type": "application/json",

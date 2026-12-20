@@ -23,5 +23,8 @@ const ratingAndReviewSchema = new mongoose.Schema({
 	},
 });
 
+ratingAndReviewSchema.index({ user: 1, course: 1 });
+ratingAndReviewSchema.index({ rating: -1 });
+
 // Export the RatingAndReview model
 module.exports = mongoose.model("RatingAndReview", ratingAndReviewSchema);

@@ -74,5 +74,9 @@ const userSchema = new mongoose.Schema(
 	{ timestamps: true }
 );
 
+// Login, signup and password reset look users up by these fields
+userSchema.index({ email: 1 });
+userSchema.index({ token: 1 });
+
 // Export the Mongoose model for the user schema, using the name "user"
 module.exports = mongoose.model("user", userSchema);

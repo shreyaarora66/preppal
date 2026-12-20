@@ -2,7 +2,7 @@ import React, { useEffect } from "react";
 import AOS from "aos";
 import "aos/dist/aos.css";
 import developerimage from "../assets/Images/developerimage.jpeg";
-import homess from "../assets/Images/homess.png";
+import homess from "../assets/Images/homess.webp";
 import LearningGrid from "../components/core/AboutPage/LearningGrid";
 import Quote from "../components/core/AboutPage/Quote";
 import StatsComponenet from "../components/core/AboutPage/Stats";

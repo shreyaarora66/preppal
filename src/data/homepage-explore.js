@@ -1,15 +1,15 @@
-import img1 from "../assets/Images/dsa.png";
-import img2 from "../assets/Images/m2.png";
-import img3 from "../assets/Images/de.png";
-import img4 from "../assets/Images/m1-notes.png";
-import img5 from "../assets/Images/ap.png";
-import img6 from "../assets/Images/eeb.png";
-import img7 from "../assets/Images/dcc.png";
-import img8 from "../assets/Images/be.png";
-import img9 from "../assets/Images/pts.png";
-import img10 from "../assets/Images/as.png";
-import img11 from "../assets/Images/as1.png";
-import img12 from "../assets/Images/as.png";
+import img1 from "../assets/Images/dsa.webp";
+import img2 from "../assets/Images/m2.webp";
+import img3 from "../assets/Images/de.webp";
+import img4 from "../assets/Images/m1-notes.webp";
+import img5 from "../assets/Images/ap.webp";
+import img6 from "../assets/Images/eeb.webp";
+import img7 from "../assets/Images/dcc.webp";
+import img8 from "../assets/Images/be.webp";
+import img9 from "../assets/Images/pts.webp";
+import img10 from "../assets/Images/as.webp";
+import img11 from "../assets/Images/as1.webp";
+import img12 from "../assets/Images/as.webp";
 
 
 export const HomePageExplore = [

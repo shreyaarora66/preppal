@@ -16,6 +16,7 @@ const CourseCard = ({cardData, setCurrentCard}) => {
           className="  rounded-md  w-full h-3/4  mt-4"
           src={cardData?.img}
           alt="Image"
+          loading="lazy"
         />
       </div>
     </div>

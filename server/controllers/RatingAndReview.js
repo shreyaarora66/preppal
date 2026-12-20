@@ -1,6 +1,10 @@
 const RatingAndReview = require("../models/RatingAndRaview");
 const Course = require("../models/Course");
-const { mongo, default: mongoose } = require("mongoose");
+const { default: mongoose } = require("mongoose");
+const { cachedJson, clearCache } = require("../utils/cache");
+
+// The review slider is on the home page, so never send the whole collection
+const MAX_REVIEWS = 50;
 
 //createRating
 exports.createRating = async (req, res) => {
@@ -11,12 +15,7 @@ exports.createRating = async (req, res) => {
         //fetchdata from req body
         const {rating, review, courseId} = req.body;
         //check if user is enrolled or not
-        // const courseDetails = await Course.findOne(
-        //                             {_id:courseId,
-        //                             studentsEnrolled: {$elemMatch: {$eq: userId} },
-        //                         });
-        const courseDetails = await Course.findById(courseId);
-        const isUserEnrolled = courseDetails.studentsEnrolled.some(student => student.equals(userId));
+        const isUserEnrolled = await Course.exists({_id:courseId, studentsEnrolled:userId});
         if(!isUserEnrolled) {
             return res.status(404).json({
                 success:false,
@@ -42,14 +41,13 @@ exports.createRating = async (req, res) => {
                                     });
        
         //update course with this rating/review
-        const updatedCourseDetails = await Course.findByIdAndUpdate({_id:courseId},
+        await Course.findByIdAndUpdate({_id:courseId},
                                     {
                                         $push: {
                                             ratingAndReviews: ratingReview._id,
                                         }
-                                    },
-                                    {new: true});
-        console.log(updatedCourseDetails);
+                                    });
+        clearCache();
         //return response
         return res.status(200).json({
             success:true,
@@ -120,28 +118,29 @@ exports.getAverageRating = async (req, res) => {
 
 exports.getAllRating = async (req, res) => {
     try{
-            const allReviews = await RatingAndReview.find({})
+            const json = await cachedJson("reviews", async () => ({
+                success:true,
+                message:"All reviews fetched successfully",
+                data: await RatingAndReview.find({})
                                     .sort({rating: "desc"})
+                                    .limit(MAX_REVIEWS)
                                     .populate({
                                         path:"user",
-                                        select:"firstName lastName email image",
+                                        select:"firstName lastName image",
                                     })
                                     .populate({
                                         path:"course",
                                         select: "courseName",
                                     })
-                                    .exec();
-            return res.status(200).json({
-                success:true,
-                message:"All reviews fetched successfully",
-                data:allReviews,
-            });
-    }   
+                                    .lean(),
+            }));
+            return res.status(200).type("json").send(json);
+    }
     catch(error) {
         console.log(error);
         return res.status(500).json({
             success:false,
             message:error.message,
         })
-    } 
+    }
 }

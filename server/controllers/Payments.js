@@ -14,7 +14,7 @@ exports.capturePayment = async(req, res) => {
     const {courses} = req.body;
     const userId = req.user.id;
 
-    if(courses.length === 0) {
+    if(!Array.isArray(courses) || courses.length === 0) {
         return res.json({success:false, message:"Please provide Course Id"});
     }
 
@@ -86,6 +86,8 @@ exports.verifyPayment = async(req, res) => {
         if(expectedSignature === razorpay_signature) {
             //enroll karwao student ko
             await enrollStudents(courses, userId, res);
+            // enrollStudents has already replied if something went wrong
+            if(res.headersSent) return;
             //return res
             return res.status(200).json({success:true, message:"Payment Verified"});
         }
@@ -127,12 +129,12 @@ const enrollStudents = async(courses, userId, res) => {
             }},{new:true})
             
         ///bachhe ko mail send kardo
-        const emailResponse = await mailSender(
-            enrollStudents.email,
+        // Not awaited: enrollment should not wait on the email provider
+        mailSender(
+            enrolledStudent.email,
             `Successfully Enrolled into ${enrolledCourse.courseName}`,
             courseEnrollmentEmail(enrolledCourse.courseName, `${enrolledStudent.firstName}`)
         )    
-        //console.log("Email Sent Successfully", emailResponse.response);
         }
         catch(error) {
             console.log(error);
@@ -160,6 +162,7 @@ exports.sendPaymentSuccessEmail = async(req, res) => {
              paymentSuccessEmail(`${enrolledStudent.firstName}`,
              amount/100,orderId, paymentId)
         )
+        return res.status(200).json({success:true, message:"Payment email sent"})
     }
     catch(error) {
         console.log("error in sending mail", error)
@@ -190,8 +193,7 @@ exports.purchaseDirectly = async (req, res) => {
                 error:"Course not found"
               });
             }
-            console.log("Updated course: ", enrolledCourse);
-  
+    
             const courseProgress = await CourseProgress.create({
               courseID:courses[index],
               userId:userId,
@@ -199,10 +201,9 @@ exports.purchaseDirectly = async (req, res) => {
             });
             //Find the student and add the course to their list of enrolled courses
             const enrolledStudent = await User.findByIdAndUpdate(userId, {$push:{courses:courses[index], courseProgress:courseProgress._id}}, {new:true});
-            console.log("Updated student: ", enrolledStudent);
-  
+    
             //Send an email notification to the enrolled student
-            await mailSender(enrolledStudent.email, `Successfully Enrolled into ${enrolledCourse.courseName}`, courseEnrollmentEmail(enrolledCourse.courseName, `${enrolledStudent.firstName} ${enrolledStudent.lastName}`));
+            mailSender(enrolledStudent.email, `Successfully Enrolled into ${enrolledCourse.courseName}`, courseEnrollmentEmail(enrolledCourse.courseName, `${enrolledStudent.firstName} ${enrolledStudent.lastName}`));
           } catch(error){
             console.log(error);
             return res.status(400).json({
@@ -231,7 +232,6 @@ exports.purchaseDirectly = async (req, res) => {
           .status(500)
           .json({ success: false, error: "Course not found" })
       }
-      console.log("Updated course: ", enrolledCourse)
   
       const courseProgress = await CourseProgress.create({
         courseID: courseId,
@@ -251,7 +251,7 @@ exports.purchaseDirectly = async (req, res) => {
       )
   
       // Send an email notification to the enrolled student
-      await mailSender(
+      mailSender(
         enrolledStudent.email,
         `Successfully Enrolled into ${enrolledCourse.courseName}`,
         courseEnrollmentEmail(
