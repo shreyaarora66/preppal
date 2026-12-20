@@ -166,7 +166,11 @@ All are optional environment variables, read in `server/config/limits.js`.
 | `DB_POOL_SIZE` | 50 | MongoDB connections per process |
 | `SHUTDOWN_TIMEOUT_MS` | 10000 | Wait for requests, then for emails, when stopping |
 
-`TRUST_PROXY_HOPS` must match the host. If it is too low, all visitors look like one IP address and share a limit. If it is too high, visitors can fake their address.
+On Render, the server reads the visitor's address from `CF-Connecting-IP`, or else the first `X-Forwarded-For` entry, so `TRUST_PROXY_HOPS` doesn't affect rate limits there. The fallback can be faked, which would only bypass the two IP-based limits, not the account limits.
+
+On other hosts, `TRUST_PROXY_HOPS` must match the number of proxies. If it is too low, all visitors look like one IP address and share a limit. If it is too high, visitors can fake their address.
+
+Render allows 30 seconds between the stop signal and a forced stop by default. The two shutdown waits take at most 22 seconds in total.
 
 ## Running more than one server
 

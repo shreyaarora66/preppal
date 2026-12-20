@@ -11,7 +11,8 @@ exports.setupGracefulShutdown = (server) => {
     if (shuttingDown) return;
     shuttingDown = true;
     console.log(`${signal} received, shutting down`);
-    setTimeout(() => process.exit(1), shutdownTimeoutMs + 2000).unref();
+    // Last resort, after both waits below have had their full time
+    setTimeout(() => process.exit(1), 2 * shutdownTimeoutMs + 2000).unref();
 
     await new Promise((resolve) => {
       server.close(resolve);

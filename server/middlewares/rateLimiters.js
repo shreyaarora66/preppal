@@ -14,10 +14,23 @@ const createLimiter = (options) =>
     ...options,
   });
 
+// Render (which sets RENDER=true) puts Cloudflare and its own load balancers in front
+// of the app, so req.ip may be a proxy shared by many visitors. Read the headers instead.
+// Elsewhere, req.ip is right once TRUST_PROXY_HOPS matches the host.
+const byVisitor = (req) => {
+  if (process.env.RENDER !== "true") return req.ip;
+  const firstForwarded = req.get("x-forwarded-for")?.split(",")[0].trim();
+  return req.get("cf-connecting-ip") || firstForwarded || req.ip;
+};
+
 // Limits by account rather than IP, so students on one network don't block each other
 const byEmail = (req) => `email:${String(req.body?.email ?? "").trim().toLowerCase()}`;
 
-exports.apiLimiter = createLimiter({ windowMs: MINUTE, limit: requestsPerMinutePerIp });
+exports.apiLimiter = createLimiter({
+  windowMs: MINUTE,
+  limit: requestsPerMinutePerIp,
+  keyGenerator: byVisitor,
+});
 
 // Only failed logins count
 exports.loginLimiter = createLimiter({
@@ -41,4 +54,8 @@ exports.signupLimiter = createLimiter({
   keyGenerator: byEmail,
 });
 
-exports.contactLimiter = createLimiter({ windowMs: 15 * MINUTE, limit: 30 });
+exports.contactLimiter = createLimiter({
+  windowMs: 15 * MINUTE,
+  limit: 30,
+  keyGenerator: byVisitor,
+});
