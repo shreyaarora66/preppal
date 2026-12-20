@@ -20,32 +20,10 @@ const OTPSchema = new mongoose.Schema({
 OTPSchema.index({ email: 1, createdAt: -1 });
 OTPSchema.index({ otp: 1 });
 
-// Define a function to send emails
-async function sendVerificationEmail(email, otp) {
-	// Create a transporter to send emails
-
-	// Define the email options
-
-	// Send the email
-	try {
-		const mailResponse = await mailSender(
-			email,
-			"Verification Email",
-			emailTemplate(otp)
-		);
-		console.log("Email sent successfully:", mailResponse);
-	} catch (error) {
-		console.log("Error occurred while sending email: ", error);
-		throw error;
-	}
-}
-
-// Define a post-save hook to send email after the document has been saved
-OTPSchema.pre("save", async function (next) {
-	// Only send an email when a new document is created
+// Queue the verification email when a new OTP is created
+OTPSchema.pre("save", function (next) {
 	if (this.isNew) {
-		// Not awaited: the request should not wait on the email provider
-		sendVerificationEmail(this.email, this.otp).catch(() => {});
+		mailSender(this.email, "Verification Email", emailTemplate(this.otp));
 	}
 	next();
 });

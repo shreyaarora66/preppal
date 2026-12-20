@@ -1,8 +1,11 @@
 const axios = require("axios");
+const JobQueue = require("./jobQueue");
 
-const mailSender = async (email, title, body) => {
+const mailQueue = new JobQueue();
+
+const sendNow = async (email, title, body) => {
   try {
-    const response = await axios.post(
+    await axios.post(
       "https://api.sendgrid.com/v3/mail/send",
       {
         personalizations: [{ to: [{ email: email }] }],
@@ -18,12 +21,21 @@ const mailSender = async (email, title, body) => {
         },
       }
     );
-    console.log("Email sent successfully:", response.status);
-    return response.data;
   } catch (error) {
-    console.log("Mail error:", error.message);
-    console.log("Mail error details:", JSON.stringify(error.response?.data));
+    const status = error.response?.status;
+    console.log("Mail error:", error.message, JSON.stringify(error.response?.data));
+    // A bad key or address fails every time; only retry temporary problems
+    error.retryable = !status || status === 429 || status >= 500;
+    throw error;
   }
 };
 
+// Queues the email and returns at once: true if queued, false if the queue is full
+const mailSender = (email, title, body) => {
+  const queued = mailQueue.add(() => sendNow(email, title, body));
+  if (!queued) console.error("Mail queue is full, dropped email:", title);
+  return queued;
+};
+
 module.exports = mailSender;
+module.exports.mailQueue = mailQueue;
