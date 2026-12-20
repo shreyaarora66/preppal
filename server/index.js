@@ -1,3 +1,4 @@
+require("dotenv").config();
 const express = require("express");
 const app = express();
 
@@ -6,23 +7,32 @@ const profileRoutes = require("./routes/Profile");
 const paymentRoutes = require("./routes/Payments");
 const courseRoutes = require("./routes/Course");
 const contactRoutes = require("./routes/Contact");
+const healthRoutes = require("./routes/Health");
 
 const database = require("./config/database");
 const cookieParser = require("cookie-parser");
 const cors = require("cors");
 const {cloudinaryConnect } = require("./config/cloudinary");
 const fileUpload = require("express-fileupload");
-const dotenv = require("dotenv");
+const { trustProxyHops } = require("./config/limits");
+const { loadShedding } = require("./middlewares/loadShedding");
+const { apiLimiter } = require("./middlewares/rateLimiters");
+const { setupGracefulShutdown } = require("./utils/gracefulShutdown");
 
-dotenv.config();
 const PORT = process.env.PORT || 4000;
 
 //database connect
 database.connect();
 //middlewares
+app.set("trust proxy", trustProxyHops);
+app.use(cors());
+// Health checks must answer even when the server is busy
+app.use(healthRoutes);
+// Turn away excess traffic before doing any work for it
+app.use(loadShedding);
+app.use(apiLimiter);
 app.use(express.json());
 app.use(cookieParser());
-app.use(cors());	
 
 app.use(
 	fileUpload({
@@ -50,7 +60,8 @@ app.get("/", (req, res) => {
 	});
 });
 
-app.listen(PORT, () => {
+const server = app.listen(PORT, () => {
 	console.log(`App is running at ${PORT}`)
 })
+setupGracefulShutdown(server);
 
